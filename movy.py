@@ -36,10 +36,14 @@ async def main():
     QUERY = "query" in args and args["query"] or None
     SEASON = "season" in args and args["season"] or None
     EPISODE = "episode" in args and args["episode"] or None
+    QUALITY = "quality" in args and args["quality"] or None
+    OUTDIR = "outdir" in args and args["outdir"] or None
 
     DETACH = "no-detach" not in args
     SUBS = "no-subs" not in args
+    SEPARATE_SUBS = "separate-subs" in args
     DOWNLOAD = "download" in args
+    HEADLESS = "headful" not in args
 
     MEDIA_TYPE = args["media_type"]
 
@@ -119,7 +123,7 @@ async def main():
         async def get_browser(browser: tuple[BrowserType, str]):
             b, c = browser
             try:
-                return await b.launch(channel=c, headless=True)
+                return await b.launch(channel=c, headless=HEADLESS)
             except:
                 return None
 
@@ -173,10 +177,18 @@ async def main():
                     print(YELLOW("• Downloading video.."))
 
                     media_name += ".mp4"
+
                     cmd = [
                         "yt-dlp", "-q", "--no-warnings", 
                         "--progress", found_stream, "-o"
                     ]
+
+                    try:
+                        if QUALITY:
+                            cmd.append([ "-f", f"best[height<={int(QUALITY)}]" ])
+                    except:
+                        print(RED("Error:"), "Invalid quality.")
+                        return
 
                     if SUBS:
                         cmd.append(f"{tempdir}/video.mp4")
@@ -239,7 +251,10 @@ async def main():
                     print(YELLOW("\n• Finished downloading:"), '"' + media_name + '"')
                 finally:
                     try:
-                        shutil.move(f"{tempdir}/{media_name}", media_name)
+                        if OUTDIR:
+                            shutil.move(f"{tempdir}/{media_name}", f"{OUTDIR}/media_name")
+                        else:
+                            shutil.move(f"{tempdir}/{media_name}", media_name)
                         shutil.rmtree(tempdir)
                     except Exception as e:
                         print(RED("Error:"), e)

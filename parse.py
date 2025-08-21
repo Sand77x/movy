@@ -28,18 +28,25 @@ def parse(args: list[str]):
             query.append(a)
             continue
 
+        letter_to_word = {
+            "h": "help",
+            "d": "download"
+        }
+
         if word == "e" or word == "episode":
             k = "episode"
         elif word == "s" or word == "season":
             k = "season"
-        elif word == "h" or word == "help":
-            options["help"] = True
-        elif word == "d" or word == "download":
-            options["download"] = True
-        elif word == "no-subs":
-            options["no-subs"] = True
-        elif word == "no-detach":
-            options["no-detach"] = True
+        elif word == "q" or word == "quality":
+            k = "quality"
+        elif word == "o" or word == "outdir":
+            k = "outdir"
+
+        if word in [ "h", "d" ]:
+            options[letter_to_word[word]] = True
+
+        if word in  [ "no-subs", "no-detach", "headful", "separate-subs" ]:
+            options[word] = True
 
     if query:
         options["query"] = " ".join(query)
