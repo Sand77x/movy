@@ -36,7 +36,6 @@ async def main():
     QUERY = "query" in args and args["query"] or None
     SEASON = "season" in args and args["season"] or None
     EPISODE = "episode" in args and args["episode"] or None
-    QUALITY = "quality" in args and args["quality"] or None
     OUTDIR = "outdir" in args and args["outdir"] or None
 
     DETACH = "no-detach" not in args
@@ -104,7 +103,7 @@ async def main():
                 found_subs.append(i["url"])
                 cnt += 1
             print(YELLOW("• Found subs:"), cnt)
-        except:
+        except Exception as e:
             print(YELLOW("• No subs found."))
 
 
@@ -169,6 +168,7 @@ async def main():
 
                 try:
                     tempdir = tempfile.mkdtemp()
+                    tempdir = Path(tempdir)
                 except:
                     print(RED("Error:"), "Failed to create temp directory.")
                     return
@@ -176,24 +176,15 @@ async def main():
                 try:
                     print(YELLOW("• Downloading video.."))
 
-                    media_name += ".mp4"
-
                     cmd = [
                         "yt-dlp", "-q", "--no-warnings", 
                         "--progress", found_stream, "-o"
                     ]
 
-                    try:
-                        if QUALITY:
-                            cmd.append([ "-f", f"best[height<={int(QUALITY)}]" ])
-                    except:
-                        print(RED("Error:"), "Invalid quality.")
-                        return
-
                     if SUBS:
                         cmd.append(f"{tempdir}/video.mp4")
                     else:
-                        cmd.append(f"{tempdir}/{media_name}")
+                        cmd.append(f"{tempdir}/{media_name}.mp4")
 
                     process = subprocess.run(cmd, 
                                  check=True,
@@ -211,13 +202,23 @@ async def main():
 
                         print(YELLOW("• Downloading subs.."))
 
+                        dst = Path(tempdir)
+
+                        if OUTDIR and SEPARATE_SUBS:
+                            dst = Path(OUTDIR)
+                        elif SEPARATE_SUBS:
+                            dst = Path(Path.cwd())
+
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+
                         for i, s in enumerate(found_subs):
                             try:
                                 r = requests.get(s, timeout=4)
                                 if r.status_code != 200:
                                     continue
                                 dl_cnt += 1
-                                with open(f"{tempdir}/subs_{i}.srt", "wb") as f:
+                                sub_name = dst / f"{media_name}_{i}.srt"
+                                with open(sub_name, "wb") as f:
                                     f.write(r.content)
                             except:
                                 pass
@@ -231,13 +232,14 @@ async def main():
                         ]
 
                         for i in range(dl_cnt):
-                            cmd.extend(["-i", f"{tempdir}/subs_{i}.srt"])
+                            sub_path = dst / f"{media_name}_{i}.srt" 
+                            cmd.extend(["-i", str(sub_path.resolve())])
 
                         cmd.extend(["-map", "0:v", "-map", "0:a?"])
                         for i in range(dl_cnt):
                             cmd.extend(["-map", f"{i+1}:s:0"])
 
-                        cmd.extend(["-c", "copy", "-c:s", "mov_text", f"{tempdir}/{media_name}"])
+                        cmd.extend(["-c", "copy", "-c:s", "mov_text", f"{tempdir}/{media_name}.mp4"])
 
                         process = subprocess.run(cmd, 
                                      check=True,
@@ -246,23 +248,29 @@ async def main():
 
                         if process.returncode != 0:
                             print(RED("error:"), "failed to attach subs, video is still downloaded.")
-                            shutil.move(f"{tempdir}/video.mp4", f"{tempdir}/{media_name}")
-
-                    print(YELLOW("\n• Finished downloading:"), '"' + media_name + '"')
+                            shutil.move(f"{tempdir}/video.mp4", f"{tempdir}/{media_name}.mp4")
                 finally:
                     try:
+                        src = tempdir / f"{media_name}.mp4"
+
                         if OUTDIR:
-                            shutil.move(f"{tempdir}/{media_name}", f"{OUTDIR}/media_name")
+                            dst = Path(OUTDIR) / f"{media_name}.mp4"
                         else:
-                            shutil.move(f"{tempdir}/{media_name}", media_name)
+                            dst = Path.cwd() / f"{media_name}.mp4"
+
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+
+                        shutil.move(src, dst)
                         shutil.rmtree(tempdir)
+
+                        print(YELLOW("\n• Finished downloading:"), '"' + str(dst) + '"')
                     except Exception as e:
                         print(RED("Error:"), e)
             else:
                 print(YELLOW("• Launching mpv"))
 
                 process = subprocess.Popen(
-                    ["mpv", found_stream, *[f"--sub-file={x}" for x in found_subs]],
+                    ["mpv", f"--force-media-title={media_name}", found_stream, *[f"--sub-file={x}" for x in found_subs]],
                     stdout=DETACH and subprocess.DEVNULL or None,
                     stderr=DETACH and subprocess.DEVNULL or None,
                     start_new_session=DETACH

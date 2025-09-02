@@ -37,8 +37,6 @@ def parse(args: list[str]):
             k = "episode"
         elif word == "s" or word == "season":
             k = "season"
-        elif word == "q" or word == "quality":
-            k = "quality"
         elif word == "o" or word == "outdir":
             k = "outdir"
 

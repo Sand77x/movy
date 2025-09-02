@@ -9,12 +9,11 @@
     -h, --help                Print this file and exit
     -s, --season NUMBER       Select season number
     -e, --episode NUMBER      Select episode number
-    -q, --quality NUMBER      Set quality of video / download
     -d, --download            Download instead of playing
-    -o, --outdir              Set output directory for download
-    --detach                  Do not detach from terminal session
+    -o, --outdir              Set output directory for downloads
+    --separate-subs           Place subtitle files in output directory when downloading
     --no-subs                 Do not download/play with subtitles
-    --separate-subs           Place subtitle files in output directory
+    --no-detach               Do not detach from terminal session
     --headful                 Run playwright in headful mode
 
   Examples:
@@ -22,4 +21,4 @@
     movy tv FROM -s 2 -e 5
     movy tv Breaking Bad -s 3 -d
     movy mv Your Name -d --separate-subs
-    movy movie Smile 2 -d --no-subs -q 720
+    movy movie Smile 2 -d --no-subs
